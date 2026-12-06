@@ -35,8 +35,8 @@ class KioskCase(unittest.TestCase):
         return self.call("choose-instruction", {**ASK, "attempt": label, "visit": visit or self.variant[0],
                                                **changes}, "viewer")
 
-    def record(self, decision, receipt, failed=False):
-        outcome = receipt_for(decision, receipt, failed=failed)
+    def record(self, decision, receipt, failed=False, kiosk=None):
+        outcome = receipt_for(decision, receipt, failed=failed, kiosk=kiosk or decision.get("kiosk", ASK["kiosk"]))
         return self.call("report-render", outcome, "operator")
 
     def report(self):

@@ -61,9 +61,12 @@ def record(conn, body, role):
     metric = classify(conn, decision, now)
     conn.execute("INSERT INTO return_receipts VALUES(?,?,?,?,?,?,?)",
                  (receipt, attempt, card, event, reason, now, metric))
-    if metric == "usable" and decision["arm"] == "variant":
-        trial = experiments.resolve(conn, decision["experiment"], decision["experiment_revision"])
-        breaker.apply(conn, trial, now)
+    trial = breaker.by_attempt(conn, decision["attempt"])
+    if trial is not None:
+        breaker.settle_outcome(conn, trial, event, metric, now)
+    elif metric == "usable" and decision["arm"] == "variant":
+        trial_scheme = experiments.resolve(conn, decision["experiment"], decision["experiment_revision"])
+        breaker.apply(conn, trial_scheme, now)
     return describe(conn, receipt_row(conn, receipt), decision)
 
 

@@ -28,7 +28,7 @@ OPERATIONS = {
     "reconcile-kiosk": (receipts.reconciliation, STAFF),
     "breaker-report": (breaker.report, STAFF),
     "breaker-readiness": (breaker.readiness, STAFF),
-    "reset-breaker": (breaker.reset, ADMIN),
+    "reset-breaker": (breaker.start, ADMIN),
 }
 
 NO_REPLAY = {

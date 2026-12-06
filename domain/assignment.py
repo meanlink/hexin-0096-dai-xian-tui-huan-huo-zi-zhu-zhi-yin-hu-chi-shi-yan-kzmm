@@ -64,11 +64,20 @@ def authorized_card(conn, row, timestamp):
     scheme = experiments.resolve(conn, row["experiment"], row["experiment_revision"])
     layer = experiments.layer_row(conn, row["layer"])
     state = breaker.current(conn, scheme["experiment"], scheme["revision"])
-    return (
+    if not (
         layer["status"] == "open" and scheme["state"] == "live"
         and scheme["start_at"] <= timestamp < scheme["end_before"]
-        and state["tripped_at"] is None and row["breaker_generation"] == state["generation"]
-    )
+    ):
+        return False
+    recovery = breaker.by_attempt(conn, row["attempt"])
+    if recovery is not None:
+        # A cooled repair trial is the one dispatch allowed to render while the
+        # breaker is still tripped; it is fenced to its own generation.
+        return (
+            recovery["state"] == "pending" and recovery["kiosk"] == row["kiosk"]
+            and recovery["generation"] == row["breaker_generation"] == state["generation"]
+        )
+    return state["tripped_at"] is None and row["breaker_generation"] == state["generation"]
 
 
 def credential(row):

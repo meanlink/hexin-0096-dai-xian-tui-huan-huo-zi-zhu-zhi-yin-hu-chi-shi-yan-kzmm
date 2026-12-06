@@ -1,4 +1,4 @@
-from domain.seed import TRIAL
+from domain.seed import TRIAL, receipt_for
 from tests import KioskCase
 
 
@@ -36,14 +36,22 @@ class BreakerTests(KioskCase):
         self.assertEqual(self.report()["variant"]["visits"], 2)
         self.assertIsNone(self.report()["breaker"]["tripped_at"])
 
-    def test_reset_cools_and_excludes_late_prior_generation_receipts(self):
+    def test_reset_cools_then_trial_success_restores_and_keeps_old_receipts_audited(self):
         preexisting = self.assign("PREVIOUS-OPEN", self.variant[4])
         self.trip()
         request = {"experiment": TRIAL, "revision": 1, "previous_generation": 1, "verification": "VER-R"}
         self.refuses("reset-breaker", request, "cooling_off")
         self.now += 61
         reset = self.call("reset-breaker", request)
-        self.assertEqual(reset["generation"], 2)
+        self.assertEqual(reset["outcome"], "trial_pending")
+        self.assertIsNotNone(reset["breaker"]["tripped_at"])
+        trial = reset["trial"]
+        outcome = receipt_for(trial["dispatch"], "TRIAL-OK", kiosk=trial["kiosk"])
+        passed = self.call("report-render", outcome, "operator")
+        self.assertEqual(passed["metric_status"], "usable")
+        self.assertEqual(self.report()["breaker"]["generation"], 2)
+        self.assertIsNone(self.report()["breaker"]["tripped_at"])
+        self.assertEqual(self.report()["recovery"]["state"], "passed")
         self.assertEqual(self.record(preexisting, "PREVIOUS-RESULT", failed=True)["metric_status"], "invalidated")
         self.assertEqual(self.report()["variant"]["visits"], 0)
         self.assertEqual(self.assign("REOPENED")["arm"], "variant")
